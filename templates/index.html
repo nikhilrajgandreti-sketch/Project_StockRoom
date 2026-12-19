@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% macro sort_link(col, label) -%}
+  {%- set next_order = "desc" if (sort == col and order == "asc") else "asc" -%}
+  <a class="sort" href="/?{{ {'q': q, 'sort': col, 'order': next_order} | urlencode }}">
+    {{ label }}{% if sort == col %}<span class="arrow">{{ "▲" if order == "asc" else "▼" }}</span>{% endif %}
+  </a>
+{%- endmacro %}
+
+{% block content %}
+
+<section class="stats" aria-label="Inventory summary">
+  <div class="stat"><span class="stat-label">Products</span><span class="stat-value">{{ stats.products }}</span></div>
+  <div class="stat"><span class="stat-label">Units in stock</span><span class="stat-value">{{ stats.units }}</span></div>
+  <div class="stat"><span class="stat-label">Inventory value</span><span class="stat-value">${{ "{:,.2f}".format(stats.value) }}</span></div>
+  <div class="stat {{ 'stat-warn' if stats.low else '' }}"><span class="stat-label">Low stock (&le; {{ low_limit }} units)</span><span class="stat-value">{{ stats.low }}</span></div>
+</section>
+
+{% if msg %}<div class="flash flash-ok" role="status">{{ msg }}</div>{% endif %}
+
+<div class="layout">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Products</h2>
+      <form method="get" action="/" class="search" role="search">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search by ID, name or description" aria-label="Search products">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="order" value="{{ order }}">
+        <button class="btn btn-primary" type="submit">Search</button>
+        {% if q %}<a class="btn" href="/">Clear</a>{% endif %}
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ sort_link("id", "ID") }}</th>
+            <th>{{ sort_link("name", "Name") }}</th>
+            <th>Description</th>
+            <th class="num">{{ sort_link("price", "Price") }}</th>
+            <th class="num">{{ sort_link("quantity", "In stock") }}</th>
+            <th class="actions"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+          {% set low = p.quantity <= low_limit %}
+          <tr class="{{ 'is-low' if low else '' }} {{ 'is-editing' if editing and editing.id == p.id else '' }}">
+            <td class="muted id-cell">{{ p.id }}</td>
+            <td class="name">{{ p.name }}</td>
+            <td class="muted">{{ p.description }}</td>
+            <td class="num price" data-label="Price">${{ "{:,.2f}".format(p.price) }}</td>
+            <td class="num" data-label="In stock">
+              <span class="bin {{ 'bin-low' if low else '' }}">{{ p.quantity }}</span>{% if low %}<span class="low-note">Low stock</span>{% endif %}
+            </td>
+            <td class="actions">
+              <a class="btn btn-sm" href="/?{{ {'edit': p.id, 'q': q, 'sort': sort, 'order': order} | urlencode }}">Edit</a>
+              <a class="btn btn-sm btn-danger" href="/products/{{ p.id }}/delete">Delete</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="empty">{% if q %}No products match “{{ q }}”.{% else %}No products yet. Add your first one with the form.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="layout-side">
+    <section class="panel {{ 'is-editing' if editing else '' }}">
+      <div class="panel-head">
+        <h2>{% if editing %}Edit product #{{ editing.id }}{% else %}Add product{% endif %}</h2>
+      </div>
+      <div class="panel-body">
+
+        {% if errors %}
+        <ul class="flash flash-err" role="alert">
+          {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+
+        <form method="post" action="{% if editing %}/products/{{ editing.id }}/update{% else %}/products{% endif %}" class="form-stack">
+          <label class="field">Name
+            <input name="name" required maxlength="100" placeholder="e.g. Keyboard"
+                   value="{{ form.name if form else (editing.name if editing else '') }}">
+          </label>
+          <label class="field">Description
+            <input name="description" maxlength="255" placeholder="Short description"
+                   value="{{ form.description if form else (editing.description if editing else '') }}">
+          </label>
+          <div class="form-pair">
+            <label class="field">Price ($)
+              <input name="price" type="number" step="0.01" min="0" required placeholder="0.00"
+                     value="{{ form.price if form else (editing.price if editing else '') }}">
+            </label>
+            <label class="field">Quantity
+              <input name="quantity" type="number" step="1" min="0" required placeholder="0"
+                     value="{{ form.quantity if form else (editing.quantity if editing else '') }}">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">{% if editing %}Save changes{% else %}Add product{% endif %}</button>
+            {% if editing %}<a class="btn" href="/?{{ {'q': q, 'sort': sort, 'order': order} | urlencode }}">Cancel</a>{% endif %}
+          </div>
+        </form>
+      </div>
+    </section>
+  </aside>
+
+</div>
+
+{% endblock %}

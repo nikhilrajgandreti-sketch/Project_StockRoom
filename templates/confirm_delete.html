@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ product.name }} · StockRoom{% endblock %}
+
+{% block content %}
+<section class="panel confirm">
+  <div class="panel-head"><h2>Delete this product?</h2></div>
+  <div class="panel-body">
+    <p>You are about to permanently delete <strong>#{{ product.id }} &ndash; {{ product.name }}</strong>
+       ({{ product.quantity }} in stock). This can&rsquo;t be undone.</p>
+    <form method="post" action="/products/{{ product.id }}/delete" class="form-actions">
+      <button class="btn btn-danger-solid" type="submit">Delete product</button>
+      <a class="btn" href="/">Cancel</a>
+    </form>
+  </div>
+</section>
+{% endblock %}
